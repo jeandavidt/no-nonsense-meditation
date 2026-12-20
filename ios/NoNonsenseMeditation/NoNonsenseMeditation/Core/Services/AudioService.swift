@@ -18,6 +18,7 @@ protocol AudioServiceProtocol: Actor {
     func playPauseSound() async throws
     func playResumeSound() async throws
     func playCompletionSound()
+    func playNudgeSound(_ sound: NudgeSound)
 
     func startBackgroundSound(_ sound: AmbianceSound) async throws
     func startUserLibraryMusic(_ item: MusicLibraryItem) async throws
@@ -58,6 +59,9 @@ actor AudioService: AudioServiceProtocol {
 
     /// Audio player for bell sounds (one-shot playback)
     private var bellPlayer: AVAudioPlayer?
+
+    /// Audio player for interval nudges, kept separate so a nudge never cuts off a ringing bell
+    private var nudgePlayer: AVAudioPlayer?
 
     /// Audio player for background sounds (looping playback)
     private var backgroundPlayer: AVAudioPlayer?
@@ -135,7 +139,20 @@ actor AudioService: AudioServiceProtocol {
     /// Play the meditation bell sound
     /// - Parameter soundName: Name of the sound file (without extension)
     /// - Throws: AudioError if playback fails
-    func playBell(soundName: String = "meditation_bell") async throws {
+    func playBell(soundName: String = "bowl_start") async throws {
+        bellPlayer = try await makeOneShotPlayer(soundName: soundName, volume: 1.0)
+    }
+
+    /// Play an interval nudge on its own player so it can overlap a ringing bell
+    /// - Parameters:
+    ///   - sound: The nudge sound to play
+    ///   - volume: Playback volume (nudges are meant to be gentle)
+    func playNudge(_ sound: NudgeSound, volume: Float = 0.8) async throws {
+        nudgePlayer = try await makeOneShotPlayer(soundName: sound.rawValue, volume: volume)
+    }
+
+    /// Create and start a one-shot player for a bundled .wav file
+    private func makeOneShotPlayer(soundName: String, volume: Float) async throws -> AVAudioPlayer {
         // Configure audio session - use mixWithOthers to allow simultaneous playback
         try await configureAudioSession(overrideSilent: overrideSilentMode)
 
@@ -145,12 +162,11 @@ actor AudioService: AudioServiceProtocol {
         }
 
         do {
-            // Create and configure audio player
             let player = try AVAudioPlayer(contentsOf: soundURL)
+            player.volume = volume
             player.prepareToPlay()
             player.play()
-
-            self.bellPlayer = player
+            return player
         } catch {
             throw AudioError.playbackFailed(error)
         }
@@ -160,6 +176,8 @@ actor AudioService: AudioServiceProtocol {
     func stopBellPlayback() {
         bellPlayer?.stop()
         bellPlayer = nil
+        nudgePlayer?.stop()
+        nudgePlayer = nil
     }
 
     // MARK: - Background Sound Playback
@@ -347,33 +365,53 @@ actor AudioService: AudioServiceProtocol {
 
     // MARK: - Convenience Methods for Timer Events
 
+    /// Play the bell for a session event using the style chosen in Settings
+    /// (does nothing when bells are turned off)
+    private func playBell(for event: BellEvent) {
+        guard let name = BellStyle.current.soundName(for: event) else { return }
+        Task {
+            try? await playBell(soundName: name)
+        }
+    }
+
     /// Play start sound when timer begins
     func playStartSound() {
-        Task {
-            try? await playBell(soundName: "meditation_start")
-        }
+        playBell(for: .start)
     }
 
     /// Play pause sound when timer is paused
     func playPauseSound() {
-        Task {
-            try? await playBell(soundName: "meditation_pause")
-        }
+        playBell(for: .pause)
     }
 
     /// Play resume sound when timer is resumed
     func playResumeSound() {
-        Task {
-            try? await playBell(soundName: "meditation_resume")
-        }
+        playBell(for: .resume)
     }
 
     /// Play completion sound when timer finishes
     func playCompletionSound() {
+        playBell(for: .completion)
+    }
+
+    /// Play an interval nudge during a running session
+    func playNudgeSound(_ sound: NudgeSound) {
         Task {
-            try? await playBell(soundName: "meditation_completion")
+            try? await playNudge(sound)
         }
     }
+
+    /// Preview a bell style from Settings (plays its start bell)
+    func previewBellStyle(_ style: BellStyle) {
+        guard let name = style.soundName(for: .start) else {
+            stopBellPlayback()
+            return
+        }
+        Task {
+            try? await playBell(soundName: name)
+        }
+    }
+
     // MARK: - Lockscreen Controls
 
     /// Configure lockscreen media controls

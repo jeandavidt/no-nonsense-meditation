@@ -13,7 +13,8 @@ A beautifully simple meditation and focus timer for iOS. No accounts, no ads, no
 ### Core Meditation
 - ⏱️ **Simple Timer**: Choose from preset durations (1-120 minutes)
 - 🎵 **Background Sounds**: A few bundled in, and the option to pick from your own library.
-- 🔔 **Customizable Bells**: Different sounds for start and end of sessions
+- 🔔 **Customizable Bells**: Singing bowl, bronze bell or classic tones for start, pause, resume and end
+- 🪵 **Interval Nudges**: An optional wood block, soft bowl or chime every few minutes to bring attention back
 - 📱 **Lock Screen Controls**: Pause, resume, and monitor progress without unlocking
 
 ### Progress Tracking

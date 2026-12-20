@@ -55,6 +55,16 @@ class TimerViewModel {
     /// Whether the completion sound has been played for the current session
     private var hasPlayedCompletionSound = false
     
+    /// Interval between nudges for the current session, in seconds (0 = off).
+    /// Read from Settings when a session starts.
+    private var nudgeInterval: TimeInterval = 0
+
+    /// Nudge sound for the current session
+    private var nudgeSound: NudgeSound = .woodBlock
+
+    /// Number of nudge intervals already completed in the current session
+    private var nudgesElapsed = 0
+
     /// Session start time for tracking actual meditation duration
     private var sessionStartTime: Date?
     
@@ -123,6 +133,12 @@ class TimerViewModel {
             self.elapsedTime = 0
             self.progress = 0
             self.formattedTime = formatTime(duration)
+            self.hasPlayedCompletionSound = false
+
+            // Load interval-nudge settings for this session
+            self.nudgeInterval = TimeInterval(NudgeInterval.currentMinutes * 60)
+            self.nudgeSound = NudgeSound.current
+            self.nudgesElapsed = 0
 
             // Record session start time for HealthKit accuracy
             self.sessionStartTime = Date()
@@ -417,6 +433,8 @@ class TimerViewModel {
             }
         }
         
+        playNudgeIfDue()
+
         // Check for completion (overtime start)
         // If we hit 0 or go negative, and haven't played sound yet, play it.
         // But we DO NOT stop the background sound here.
@@ -433,6 +451,23 @@ class TimerViewModel {
         }
     }
     
+    /// Play an interval nudge each time another full interval of meditation time has passed.
+    /// elapsedTime excludes pauses, so nudges stay on the meditation clock.
+    /// No nudge within the last second of the planned session (the completion bell covers it)
+    /// or during overtime, and none for sleep sessions.
+    private func playNudgeIfDue() {
+        guard nudgeInterval > 0, state == .running, sessionType != .sleep else { return }
+
+        let completedIntervals = Int(elapsedTime / nudgeInterval)
+        guard completedIntervals > nudgesElapsed else { return }
+        nudgesElapsed = completedIntervals
+
+        if remainingTime > 1 {
+            let sound = nudgeSound
+            Task { await audioService.playNudgeSound(sound) }
+        }
+    }
+
     /// Map timer service state to view model state
     private func mapTimerState(_ serviceState: MeditationTimerService.TimerState) -> TimerState {
         switch serviceState {
