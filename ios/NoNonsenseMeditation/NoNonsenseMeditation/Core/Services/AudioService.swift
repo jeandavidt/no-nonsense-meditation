@@ -151,13 +151,15 @@ actor AudioService: AudioServiceProtocol {
         nudgePlayer = try await makeOneShotPlayer(soundName: sound.rawValue, volume: volume)
     }
 
-    /// Create and start a one-shot player for a bundled .wav file
+    /// Create and start a one-shot player for a bundled sound
+    /// (AAC .m4a preferred, .wav as fallback, e.g. for the classic bells)
     private func makeOneShotPlayer(soundName: String, volume: Float) async throws -> AVAudioPlayer {
         // Configure audio session - use mixWithOthers to allow simultaneous playback
         try await configureAudioSession(overrideSilent: overrideSilentMode)
 
         // Locate sound file in bundle
-        guard let soundURL = Bundle.main.url(forResource: soundName, withExtension: "wav") else {
+        guard let soundURL = Bundle.main.url(forResource: soundName, withExtension: "m4a")
+                ?? Bundle.main.url(forResource: soundName, withExtension: "wav") else {
             throw AudioError.soundNotFound
         }
 
