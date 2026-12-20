@@ -19,21 +19,7 @@ class SettingsViewModel {
     // MARK: - Types
 
     /// Bell sound configuration
-    enum BellSound: String, CaseIterable, Identifiable {
-        case meditationBell = "meditation_bell"
-        case none = "none"
-
-        var id: String { rawValue }
-
-        var displayName: String {
-            switch self {
-            case .meditationBell:
-                return "Meditation Bell"
-            case .none:
-                return "None (Silent)"
-            }
-        }
-    }
+    typealias BellSound = BellStyle
 
     /// Confirmation dialog states
     enum ConfirmationDialog: Identifiable {
@@ -113,6 +99,27 @@ class SettingsViewModel {
     var selectedBellSound: BellSound {
         didSet {
             UserDefaults.standard.set(selectedBellSound.rawValue, forKey: Constants.UserDefaultsKeys.selectedBellSound)
+            if oldValue != selectedBellSound {
+                let style = selectedBellSound
+                Task { await AudioService.shared.previewBellStyle(style) }
+            }
+        }
+    }
+
+    /// Minutes between interval nudges during a session (0 = off)
+    var nudgeIntervalMinutes: Int {
+        didSet {
+            UserDefaults.standard.set(nudgeIntervalMinutes, forKey: Constants.UserDefaultsKeys.nudgeIntervalMinutes)
+        }
+    }
+
+    /// Sound used for interval nudges
+    var nudgeSound: NudgeSound {
+        didSet {
+            UserDefaults.standard.set(nudgeSound.rawValue, forKey: Constants.UserDefaultsKeys.nudgeSound)
+            if oldValue != nudgeSound {
+                previewNudgeSound()
+            }
         }
     }
 
@@ -291,8 +298,9 @@ class SettingsViewModel {
         let savedDuration = UserDefaults.standard.integer(forKey: Constants.UserDefaultsKeys.defaultDuration)
         let defaultDurationValue = savedDuration == 0 ? Constants.Timer.defaultDuration : savedDuration
 
-        let bellSoundRaw = UserDefaults.standard.string(forKey: Constants.UserDefaultsKeys.selectedBellSound) ?? BellSound.meditationBell.rawValue
-        let selectedBellSoundValue = BellSound(rawValue: bellSoundRaw) ?? .meditationBell
+        let selectedBellSoundValue = BellStyle.current
+        let nudgeIntervalValue = NudgeInterval.currentMinutes
+        let nudgeSoundValue = NudgeSound.current
 
         let notificationsEnabledValue = UserDefaults.standard.bool(forKey: Constants.UserDefaultsKeys.dailyReminderEnabled)
         let dailyReminderEnabledValue = UserDefaults.standard.bool(forKey: Constants.UserDefaultsKeys.dailyReminderEnabled)
@@ -327,6 +335,8 @@ class SettingsViewModel {
         // Initialize all properties
         self.defaultDuration = defaultDurationValue
         self.selectedBellSound = selectedBellSoundValue
+        self.nudgeIntervalMinutes = nudgeIntervalValue
+        self.nudgeSound = nudgeSoundValue
         self.notificationsEnabled = notificationsEnabledValue
         self.dailyReminderEnabled = dailyReminderEnabledValue
         self.dailyReminderTime = dailyReminderTimeValue
@@ -487,6 +497,12 @@ class SettingsViewModel {
             notificationsEnabled = false
             activeAlert = .error("Notification permission denied. Please enable in Settings.")
         }
+    }
+
+    /// Play the selected nudge sound so the user can hear it
+    func previewNudgeSound() {
+        let sound = nudgeSound
+        Task { await AudioService.shared.playNudgeSound(sound) }
     }
 
     /// Open iOS Settings app

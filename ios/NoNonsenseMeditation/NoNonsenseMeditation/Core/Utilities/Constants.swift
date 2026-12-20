@@ -191,11 +191,11 @@ enum Constants {
     // MARK: - Sound
 
     enum Sound {
-        /// Default meditation bell sound filename
-        static let defaultBell = "meditation_bell"
+        /// Default bell style (see BellStyle)
+        static let defaultBell = BellStyle.singingBowl.rawValue
 
-        /// Available bell sound options
-        static let availableBells = ["meditation_bell"]
+        /// Available bell style options
+        static let availableBells = BellStyle.allCases.map(\.rawValue)
     }
 
     // MARK: - Notifications
@@ -215,6 +215,8 @@ enum Constants {
         static let iCloudSyncEnabled = "iCloudSyncEnabled"
         static let healthKitSyncEnabled = "healthKitSyncEnabled"
         static let selectedBellSound = "selectedBellSound"
+        static let nudgeIntervalMinutes = "nudgeIntervalMinutes"
+        static let nudgeSound = "nudgeSound"
         static let hapticFeedbackEnabled = "hapticFeedbackEnabled"
         static let overrideSilentMode = "overrideSilentMode"
         static let keepScreenAwake = "keepScreenAwake"

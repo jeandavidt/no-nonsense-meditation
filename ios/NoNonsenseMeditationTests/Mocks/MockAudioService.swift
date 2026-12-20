@@ -45,6 +45,12 @@ actor MockAudioService: AudioServiceProtocol {
     func playCompletionSound() {
         completionSoundPlayed = true
     }
+
+    private(set) var nudgeSoundsPlayed: [NudgeSound] = []
+
+    func playNudgeSound(_ sound: NudgeSound) {
+        nudgeSoundsPlayed.append(sound)
+    }
     
     func startBackgroundSound(_ sound: BackgroundSound) {
         backgroundSoundStarted = sound

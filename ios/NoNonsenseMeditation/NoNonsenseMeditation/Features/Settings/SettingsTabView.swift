@@ -172,8 +172,44 @@ struct SettingsTabView: View {
                 }
             }
 
+            // Interval nudges
+            Picker(selection: $viewModel.nudgeIntervalMinutes) {
+                ForEach(NudgeInterval.options, id: \.self) { minutes in
+                    Text(NudgeInterval.label(for: minutes)).tag(minutes)
+                }
+            } label: {
+                Label {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("Interval Nudge")
+                        Text("A gentle sound to bring you back")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    }
+                } icon: {
+                    Image(systemName: "metronome")
+                        .foregroundStyle(.brown)
+                }
+            }
+
+            if viewModel.nudgeIntervalMinutes > 0 {
+                HStack {
+                    Picker("Nudge Sound", selection: $viewModel.nudgeSound) {
+                        ForEach(NudgeSound.allCases) { sound in
+                            Text(sound.displayName).tag(sound)
+                        }
+                    }
+                    Button {
+                        viewModel.previewNudgeSound()
+                    } label: {
+                        Image(systemName: "play.circle")
+                    }
+                    .buttonStyle(.borderless)
+                    .accessibilityLabel("Preview nudge sound")
+                }
+            }
+
             // Override Silent Mode Toggle
-            if viewModel.selectedBellSound != .none {
+            if viewModel.selectedBellSound != .none || viewModel.nudgeIntervalMinutes > 0 {
                 Toggle(isOn: $viewModel.overrideSilentMode) {
                     Label {
                         VStack(alignment: .leading, spacing: 2) {
@@ -191,7 +227,7 @@ struct SettingsTabView: View {
         } header: {
             Text("Audio")
         } footer: {
-            Text("Bell sounds play at the start and end of your meditation session.")
+            Text("Bells play at the start and end of your session. Interval nudges play every few minutes of meditation time (pauses don't count) and stop at the end of the planned session.")
         }
     }
 
